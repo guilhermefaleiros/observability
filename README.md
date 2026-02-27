@@ -1,6 +1,11 @@
-# Observability Lab with Spring Boot, Prometheus, Grafana, and Alertmanager
+# Observability Lab with Spring Boot, Prometheus, Grafana, Loki, and Alertmanager
 
-This project is an observability lab that runs a two-instance HTTP application and collects metrics with Prometheus, visualizes them in Grafana, and evaluates availability alerts with Alertmanager.
+This project is an observability lab that runs a two-instance HTTP application and includes:
+
+- metrics collection with Prometheus
+- log aggregation with Loki (ingested by Promtail)
+- dashboards and log exploration in Grafana
+- availability alerting with Alertmanager
 
 ## Experiment Goal
 
@@ -9,6 +14,7 @@ Demonstrate an end-to-end observability flow with:
 - Spring Boot instrumentation (`/actuator/prometheus`)
 - Application and business metrics collection
 - Dashboard panels for latency, errors, CPU, memory, threads, and business KPIs
+- Log aggregation and search with LogQL
 - Availability alerting for a multi-instance deployment
 - Traffic generation and outage simulation
 
@@ -19,8 +25,11 @@ Demonstrate an end-to-end observability flow with:
 - `monitoring/prometheus/prometheus.yml`: scrape and alerting configuration
 - `monitoring/prometheus/rules.yml`: Prometheus alert rules
 - `monitoring/alertmanager/alertmanager.yml`: alert routing
+- `monitoring/loki/loki-config.yml`: Loki configuration
+- `monitoring/promtail/promtail-config.yml`: Promtail configuration
 - `monitoring/grafana/provisioning/`: datasource and dashboard provisioning
 - `monitoring/grafana/dashboards/golden-signals-dashboard.json`: provisioned dashboard
+- `monitoring/grafana/dashboards/loki-logs-dashboard.json`: provisioned logs dashboard
 - `simulate-traffic.sh`: simple traffic generator (1 req/s)
 
 ## Architecture
@@ -28,7 +37,9 @@ Demonstrate an end-to-end observability flow with:
 - `app1` exposes `localhost:8080`
 - `app2` exposes `localhost:8081`
 - Prometheus scrapes `app1:8080/actuator/prometheus` and `app2:8080/actuator/prometheus` (job `app`)
+- Promtail discovers Docker containers and ships logs to Loki
 - Grafana uses Prometheus as default datasource
+- Grafana also provisions Loki as datasource for log exploration
 - Alertmanager receives alerts from Prometheus
 
 ## Prerequisites
@@ -49,6 +60,7 @@ docker compose -f docker-compose.yaml up -d --build
 - Prometheus: `http://localhost:9090`
 - Grafana: `http://localhost:3000` (`admin` / `admin`)
 - Alertmanager: `http://localhost:9093`
+- Loki: `http://localhost:3100`
 
 ## Dashboard
 
@@ -56,6 +68,9 @@ The dashboard is loaded automatically on Grafana startup through provisioning:
 
 - `monitoring/grafana/provisioning/dashboards/dashboard.yml`
 - `monitoring/grafana/dashboards/golden-signals-dashboard.json`
+- `monitoring/grafana/dashboards/loki-logs-dashboard.json`
+
+Grafana also provisions a Loki datasource automatically.
 
 ## Dashboard Coverage
 
@@ -88,6 +103,47 @@ You can run a second terminal for instance 2:
 
 ```bash
 ./simulate-traffic.sh --base-url http://localhost:8081
+```
+
+## Logs Instrumentation and Aggregation
+
+Log pipeline:
+
+1. Application containers write logs to Docker stdout/stderr.
+2. Promtail discovers containers via Docker service discovery.
+3. Promtail pushes logs to Loki (`/loki/api/v1/push`).
+4. Grafana queries Loki with LogQL in Explore or dashboards.
+
+- `promtail` discovers Docker containers and forwards logs to Loki.
+- Loki is available as datasource `loki` in Grafana.
+
+Validation checklist:
+
+1. Confirm services are running:
+```bash
+docker compose -f docker-compose.yaml ps
+```
+2. Confirm Loki datasource exists in Grafana:
+open Grafana and check **Connections > Data sources > Loki**.
+3. Open the provisioned logs dashboard:
+**Loki Logs Dashboard**.
+4. Generate traffic and verify logs:
+```bash
+./simulate-traffic.sh --base-url http://localhost:8080
+```
+
+Quick LogQL examples in Grafana Explore:
+
+```logql
+{compose_project="observability"}
+```
+
+```logql
+{compose_service=~"app1|app2"} |= "ERROR"
+```
+
+```logql
+sum by (compose_service) (count_over_time({compose_service=~"app1|app2"} |~ "(?i)(error|exception)" [5m]))
 ```
 
 ## Availability Alerts Implemented
@@ -156,6 +212,8 @@ docker compose -f docker-compose.yaml restart alertmanager
 │   ├── grafana/
 │   │   ├── dashboards/
 │   │   └── provisioning/
+│   ├── loki/
+│   ├── promtail/
 │   └── prometheus/
 ├── docker-compose.yaml
 ├── simulate-traffic.sh

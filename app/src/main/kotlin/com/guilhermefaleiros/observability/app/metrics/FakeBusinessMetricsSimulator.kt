@@ -1,5 +1,6 @@
 package com.guilhermefaleiros.observability.app.metrics
 
+import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
@@ -9,6 +10,7 @@ import kotlin.random.Random
 @ConditionalOnProperty(prefix = "lab.simulator", name = ["enabled"], havingValue = "true", matchIfMissing = true)
 class FakeBusinessMetricsSimulator(private val appMetrics: AppMetrics) {
 
+    private val logger = LoggerFactory.getLogger(FakeBusinessMetricsSimulator::class.java)
     private val random = Random(System.currentTimeMillis())
 
     @Scheduled(fixedDelayString = "\${lab.simulator.delay-ms:5000}")
@@ -45,6 +47,14 @@ class FakeBusinessMetricsSimulator(private val appMetrics: AppMetrics) {
             name = "business_conversion_rate",
             value = random.nextDouble(1.0, 4.0),
             tags = mapOf("channel" to channel),
+        )
+
+        logger.info(
+            "business_simulation_tick channel={} payment_method={} status={} ticket={}",
+            channel,
+            paymentMethod,
+            status,
+            String.format("%.2f", ticket),
         )
     }
 }

@@ -22,6 +22,11 @@ management:
       process: true
       system: true
 
+logging:
+  level:
+    root: INFO
+    com.guilhermefaleiros.observability.app: INFO
+
 lab:
   simulator:
     enabled: true

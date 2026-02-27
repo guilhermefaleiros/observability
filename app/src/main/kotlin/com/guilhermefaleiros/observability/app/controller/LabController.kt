@@ -1,6 +1,7 @@
 package com.guilhermefaleiros.observability.app.controller
 
 import com.guilhermefaleiros.observability.app.metrics.AppMetrics
+import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
@@ -19,6 +20,7 @@ data class LabResponse(
 @RequestMapping("/lab")
 class LabController(private val appMetrics: AppMetrics) {
 
+    private val logger = LoggerFactory.getLogger(LabController::class.java)
     private val random = Random(System.currentTimeMillis())
 
     @GetMapping("/errors")
@@ -31,6 +33,12 @@ class LabController(private val appMetrics: AppMetrics) {
             tags = mapOf("status" to status.value().toString()),
             description = "Total responses from lab error endpoint by status",
         )
+
+        if (status.isError) {
+            logger.warn("lab_errors_response mode={} status={}", mode, status.value())
+        } else {
+            logger.info("lab_errors_response mode={} status={}", mode, status.value())
+        }
 
         val payload = LabResponse(
             scenario = "errors",
@@ -58,6 +66,8 @@ class LabController(private val appMetrics: AppMetrics) {
             tags = mapOf("profile" to profile.lowercase()),
             description = "Last generated latency in milliseconds",
         )
+
+        logger.info("lab_latency_response profile={} delay_ms={}", profile, delayMs)
 
         val payload = LabResponse(
             scenario = "latency",
@@ -114,6 +124,14 @@ class LabController(private val appMetrics: AppMetrics) {
             value = random.nextDouble(0.8, 3.5),
             tags = mapOf("channel" to normalizedChannel),
             description = "Fake checkout conversion rate percent",
+        )
+
+        logger.info(
+            "lab_business_checkout channel={} payment_method={} status={} order_value={}",
+            normalizedChannel,
+            normalizedPaymentMethod,
+            status,
+            String.format("%.2f", orderValue),
         )
 
         val payload = LabResponse(
