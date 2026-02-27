@@ -1,0 +1,38 @@
+groups:
+  - name: app-alerts
+    rules:
+      - alert: AppInstanceDown
+        expr: up{job="app"} == 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Application instance unavailable"
+          description: "Instance {{ $labels.instance }} has been down for more than 1 minute."
+
+      - alert: AppPartialOutage
+        expr: sum(up{job="app"}) < count(up{job="app"}) and sum(up{job="app"}) > 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Partial application outage"
+          description: "At least one application instance is down while another instance is still UP."
+
+      - alert: AppTotalOutage
+        expr: sum(up{job="app"}) == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Total application outage"
+          description: "No application instances responded to Prometheus scrapes."
+
+      - alert: High5xxRate
+        expr: sum(rate(http_server_requests_seconds_count{job="app",status=~"5.."}[5m])) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "5xx error rate detected"
+          description: "The application returned 5xx responses in the last 5 minutes."
